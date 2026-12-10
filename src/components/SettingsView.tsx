@@ -7,6 +7,7 @@ import {
   Plus,
   RotateCcw,
   ShieldAlert,
+  Sparkles,
   Sun,
   Trash2,
   X,
@@ -26,6 +27,13 @@ interface SettingsViewProps {
   onClearAllCalls: () => void;
   onToast: (msg: string) => void;
 }
+
+const PROVIDERS: Array<{ id: TranscriptionProvider; label: string; hint: string }> = [
+  { id: 'gemini', label: 'Gemini AI ★', hint: 'Best for Auto Hindi & Bengali' },
+  { id: 'local', label: 'Local Free', hint: 'Browser live mic only' },
+  { id: 'openai', label: 'Whisper', hint: 'OpenAI Audio API' },
+  { id: 'deepgram', label: 'Deepgram', hint: 'Nova-2 Diarization' },
+];
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
@@ -64,6 +72,111 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <>
+      {/* TOP CARD: AI Transcription Engine & Gemini Key (immediately visible!) */}
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="card-header" style={{ marginBottom: 0 }}>
+          <div className="card-title">
+            <Cpu size={16} color="var(--primary)" /> AI Transcription (Hindi & Bengali)
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setShowKeys((v) => !v)}
+          >
+            {showKeys ? <EyeOff size={14} /> : <Eye size={14} />}
+            {showKeys ? 'Hide' : 'Show'}
+          </button>
+        </div>
+
+        <div className="field-grid">
+          {PROVIDERS.map((p) => {
+            const active = settings.provider === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  patch({ provider: p.id });
+                  onToast(`Selected ${p.label}`);
+                }}
+                style={{
+                  textAlign: 'left',
+                  padding: '9px 11px',
+                  borderRadius: 11,
+                  border: active ? '1.5px solid var(--primary)' : '1px solid var(--border)',
+                  background: active ? 'var(--primary-soft)' : 'var(--bg-input)',
+                }}
+              >
+                <div style={{ fontSize: 13, fontWeight: 700 }}>{p.label}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                  {p.hint}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {settings.provider === 'gemini' && (
+          <div className="field-grid stack-xs">
+            <div className="field">
+              <label>Gemini API Key (free at aistudio.google.com/apikey)</label>
+              <input
+                className="input"
+                type={showKeys ? 'text' : 'password'}
+                placeholder="Paste AIza... key here"
+                value={settings.geminiApiKey}
+                onChange={(e) => patch({ geminiApiKey: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label>Gemini Model</label>
+              <input
+                className="input"
+                value={settings.geminiModel}
+                onChange={(e) => patch({ geminiModel: e.target.value })}
+              />
+            </div>
+          </div>
+        )}
+
+        {settings.provider === 'openai' && (
+          <div className="field">
+            <label>OpenAI API Key</label>
+            <input
+              className="input"
+              type={showKeys ? 'text' : 'password'}
+              placeholder="sk-..."
+              value={settings.openaiApiKey}
+              onChange={(e) => patch({ openaiApiKey: e.target.value })}
+            />
+          </div>
+        )}
+
+        {settings.provider === 'deepgram' && (
+          <div className="field">
+            <label>Deepgram API Key</label>
+            <input
+              className="input"
+              type={showKeys ? 'text' : 'password'}
+              placeholder="dg_..."
+              value={settings.deepgramApiKey}
+              onChange={(e) => patch({ deepgramApiKey: e.target.value })}
+            />
+          </div>
+        )}
+
+        {settings.provider === 'local' && (
+          <div className="info-banner">
+            <Sparkles size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+            <span>
+              Tap <strong>Gemini AI ★</strong> above and paste your free Gemini key to enable{' '}
+              <strong>automatic Hindi & Bengali transcription</strong> for SIM call recordings!
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Counsellor & Helpline Profile */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="card-title">Counsellor & Helpline Profile</div>
         <div className="field-grid stack-xs">
@@ -145,107 +258,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
+      {/* Superfone & Cloud Sync Server (Optional) */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div className="card-header" style={{ marginBottom: 0 }}>
-          <div className="card-title">
-            <Cpu size={16} color="var(--primary)" /> Transcription & AI Provider
-          </div>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => setShowKeys((v) => !v)}
-          >
-            {showKeys ? <EyeOff size={14} /> : <Eye size={14} />}
-            {showKeys ? 'Hide' : 'Show'} Keys
-          </button>
-        </div>
-
-        <div className="field">
-          <label>Engine for Uploaded Recordings (Bengali & Hindi)</label>
-          <select
-            className="select"
-            value={settings.provider}
-            onChange={(e) => {
-              patch({ provider: e.target.value as TranscriptionProvider });
-              onToast('Transcription engine updated');
-            }}
-          >
-            <option value="local">Local Built-In (Free Live Hindi/Bengali Speech + Offline QA)</option>
-            <option value="gemini">Google Gemini AI (Recommended for Bengali + Hindi Audio)</option>
-            <option value="openai">OpenAI Whisper API (Hindi & Bengali Audio)</option>
-            <option value="deepgram">Deepgram Nova-2 (Diarized Audio)</option>
-          </select>
-        </div>
-
-        <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
-          Keys are saved only on your device and sent directly to your chosen provider.
-        </div>
-
-        {settings.provider === 'gemini' && (
-          <div className="field-grid stack-xs">
-            <div className="field">
-              <label>Gemini API Key</label>
-              <input
-                className="input"
-                type={showKeys ? 'text' : 'password'}
-                placeholder="AIza..."
-                value={settings.geminiApiKey}
-                onChange={(e) => patch({ geminiApiKey: e.target.value })}
-              />
-            </div>
-            <div className="field">
-              <label>Gemini Model</label>
-              <input
-                className="input"
-                value={settings.geminiModel}
-                onChange={(e) => patch({ geminiModel: e.target.value })}
-              />
-            </div>
-          </div>
-        )}
-
-        {settings.provider === 'openai' && (
-          <div className="field">
-            <label>OpenAI API Key</label>
-            <input
-              className="input"
-              type={showKeys ? 'text' : 'password'}
-              placeholder="sk-..."
-              value={settings.openaiApiKey}
-              onChange={(e) => patch({ openaiApiKey: e.target.value })}
-            />
-          </div>
-        )}
-
-        {settings.provider === 'deepgram' && (
-          <div className="field">
-            <label>Deepgram API Key</label>
-            <input
-              className="input"
-              type={showKeys ? 'text' : 'password'}
-              placeholder="dg_..."
-              value={settings.deepgramApiKey}
-              onChange={(e) => patch({ deepgramApiKey: e.target.value })}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* Superfone & Android SIM Auto-Sync Server */}
-      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div className="card-title">Superfone & Mobile SIM Auto-Sync Server</div>
+        <div className="card-title">Superfone & Central Sync Server (Optional)</div>
         <div className="field-grid stack-xs">
           <div className="field">
             <label>Backend Server URL</label>
             <input
               className="input"
-              placeholder="https://calls.parivarsaathi.com"
+              placeholder="https://parivar-saathi-callers.onrender.com"
               value={settings.backendUrl}
               onChange={(e) => patch({ backendUrl: e.target.value })}
             />
           </div>
           <div className="field">
-            <label>Webhook / SIM Secret</label>
+            <label>Webhook / Sync Secret</label>
             <input
               className="input"
               type={showKeys ? 'text' : 'password'}
@@ -256,11 +283,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
         <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
-          Run <code>npm run server</code> locally or host <code>server/server.mjs</code> to receive
-          Superfone webhooks and Android SIM recordings automatically.
+          Leave blank for standalone phone-only SIM transcription, or enter your Render / Wi-Fi
+          server URL to sync Superfone calls automatically.
         </div>
       </div>
 
+      {/* Compliance & QA Keywords */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="card-title">
           <ShieldAlert size={16} color="#f59e0b" /> Sensitive / Alert Keywords (EN / HI / BN)
@@ -327,6 +355,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </form>
       </div>
 
+      {/* Storage & Samples */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="card-title">Storage & Sample Calls</div>
         <div className="field-grid stack-xs">

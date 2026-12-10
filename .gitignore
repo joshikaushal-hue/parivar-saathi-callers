@@ -3,6 +3,7 @@ dist/
 server/.env
 server/data/
 release-apk/
+*.apk
 android/.gradle/
 android/build/
 android/app/build/

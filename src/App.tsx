@@ -17,6 +17,13 @@ import { UploadAudioView } from './components/UploadAudioView';
 import { createSampleCalls } from './data/sampleCalls';
 import { AppSettings, CallRecord } from './types';
 import {
+  SimSyncStatus,
+  getSimSyncStatus,
+  isNativeAndroid,
+  scanAndImportNewSimRecordings,
+  subscribeToAndroidCallEnd,
+} from './utils/simAutoSync';
+import {
   clearAllAudioBlobs,
   deleteAudioBlob,
   isSeeded,
@@ -37,6 +44,11 @@ interface BeforeInstallPromptEvent extends Event {
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>('live');
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const settingsRef = useRef(settings);
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
   const [calls, setCalls] = useState<CallRecord[]>(() => {
     const existing = loadCalls();
     if (existing.length > 0 || isSeeded()) {
@@ -51,6 +63,15 @@ export const App: React.FC = () => {
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [backendConnected, setBackendConnected] = useState(false);
+  const [simStatus, setSimStatus] = useState<SimSyncStatus>({
+    available: false,
+    audioStorageGranted: false,
+    phoneStateGranted: false,
+  });
+  const [simScanning, setSimScanning] = useState(false);
+  const [simProgressText, setSimProgressText] = useState('');
+  const simScanningRef = useRef(false);
+
   const [toast, setToast] = useState<string | null>(null);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const knownServerIdsRef = useRef<Set<string>>(new Set());
@@ -74,11 +95,102 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (!toast) return;
-    const id = window.setTimeout(() => setToast(null), 3000);
+    const id = window.setTimeout(() => setToast(null), 3200);
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  // Automatic background sync with Superfone & Android SIM backend server
+  const refreshSimStatus = useCallback(async () => {
+    const st = await getSimSyncStatus();
+    setSimStatus(st);
+  }, []);
+
+  const runSimAutoScan = useCallback(
+    async (silent = false) => {
+      if (!isNativeAndroid() || simScanningRef.current) return;
+      simScanningRef.current = true;
+      setSimScanning(true);
+      setSimProgressText('Checking SIM recordings…');
+      try {
+        const res = await scanAndImportNewSimRecordings(
+          settingsRef.current,
+          (msg) => setSimProgressText(msg),
+          3
+        );
+        if (res.importedCalls.length > 0) {
+          setCalls((prev) => {
+            const next = [...res.importedCalls, ...prev].sort(
+              (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            );
+            saveCalls(next);
+            return next;
+          });
+          showToast(
+            res.importedCalls.length === 1
+              ? `SIM call auto-transcribed: ${res.importedCalls[0].callerName}`
+              : `${res.importedCalls.length} SIM calls auto-transcribed!`
+          );
+        } else if (!silent) {
+          if (res.errors.length > 0) {
+            showToast(res.errors[0]);
+          } else {
+            showToast(
+              res.scannedCount > 0
+                ? `All ${res.scannedCount} recent SIM recordings are already synced!`
+                : 'No new call recordings found yet. Turn on Auto Call Recording in your Phone app.'
+            );
+          }
+        }
+      } catch (err) {
+        if (!silent) {
+          showToast(err instanceof Error ? err.message : 'Unable to scan recordings');
+        }
+      } finally {
+        simScanningRef.current = false;
+        setSimScanning(false);
+        setSimProgressText('');
+      }
+    },
+    [showToast]
+  );
+
+  // Automatic Android SIM Call-End Listener + App Resume Scanner
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    let cleanupListener = () => {};
+
+    refreshSimStatus().then(() => {
+      runSimAutoScan(true);
+    });
+
+    subscribeToAndroidCallEnd(() => {
+      showToast('Phone call ended — picking up SIM recording…');
+      runSimAutoScan(false);
+    }).then((unsub) => {
+      cleanupListener = unsub;
+    });
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        refreshSimStatus();
+        runSimAutoScan(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        runSimAutoScan(true);
+      }
+    }, 20000);
+
+    return () => {
+      cleanupListener();
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(pollId);
+    };
+  }, [refreshSimStatus, runSimAutoScan, showToast]);
+
+  // Automatic background sync with Superfone & central backend server (when configured)
   const syncFromBackend = useCallback(async () => {
     const base = (settings.backendUrl || '').trim().replace(/\/+$/, '');
     if (!base) {
@@ -116,7 +228,7 @@ export const App: React.FC = () => {
       if (newlyArrived > 0) {
         showToast(
           newlyArrived === 1
-            ? 'New Superfone / SIM call synced automatically!'
+            ? 'New Superfone call synced automatically!'
             : `${newlyArrived} new calls synced automatically!`
         );
       }
@@ -127,7 +239,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     syncFromBackend();
-    const timer = window.setInterval(syncFromBackend, 10000);
+    const timer = window.setInterval(syncFromBackend, 12000);
     return () => window.clearInterval(timer);
   }, [syncFromBackend]);
 
@@ -250,9 +362,17 @@ export const App: React.FC = () => {
             </button>
           )}
 
-          <div className={`status-pill ${isRecording ? 'live' : ''}`}>
-            {isRecording && <span className="pulse-dot" />}
-            {isRecording ? 'LIVE' : backendConnected ? 'AUTO SYNC' : settings.provider.toUpperCase()}
+          <div className={`status-pill ${isRecording || simScanning ? 'live' : ''}`}>
+            {(isRecording || simScanning) && <span className="pulse-dot" />}
+            {isRecording
+              ? 'LIVE'
+              : simScanning
+              ? 'SIM SYNC'
+              : simStatus.audioStorageGranted
+              ? 'SIM AUTO'
+              : backendConnected
+              ? 'AUTO SYNC'
+              : settings.provider.toUpperCase()}
           </div>
         </div>
       </header>
@@ -271,6 +391,11 @@ export const App: React.FC = () => {
           <UploadAudioView
             settings={settings}
             backendConnected={backendConnected}
+            simStatus={simStatus}
+            simScanning={simScanning}
+            simProgressText={simProgressText}
+            onRefreshSimStatus={refreshSimStatus}
+            onScanSimNow={() => runSimAutoScan(false)}
             onSyncFromBackend={syncFromBackend}
             onCallCreated={handleCallCreated}
             onOpenSettings={() => setActiveTab('settings')}

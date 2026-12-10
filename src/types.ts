@@ -151,7 +151,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   teamName: 'Parivar Saathi Callers',
   defaultLanguage: 'auto',
   defaultQueue: 'Fertility Counselling',
-  provider: 'local',
+  provider: 'gemini',
   geminiApiKey: '',
   geminiModel: 'gemini-2.5-flash',
   openaiApiKey: '',

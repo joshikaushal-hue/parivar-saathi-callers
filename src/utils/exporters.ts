@@ -3,6 +3,26 @@ import { formatDuration } from './qaAnalyzer';
 
 function downloadFile(content: string, filename: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
+  // On Android APK / mobile browsers, prefer native Share Sheet (WhatsApp, Drive, Save to Files)
+  try {
+    const file = new File([blob], filename, { type: mimeType });
+    const nav = navigator as Navigator & {
+      canShare?: (data: { files?: File[] }) => boolean;
+      share?: (data: { files?: File[]; title?: string }) => Promise<void>;
+    };
+    if (nav.share && nav.canShare?.({ files: [file] })) {
+      nav.share({ files: [file], title: filename }).catch(() => {
+        triggerAnchorDownload(blob, filename);
+      });
+      return;
+    }
+  } catch {
+    // Fall through to standard download
+  }
+  triggerAnchorDownload(blob, filename);
+}
+
+function triggerAnchorDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

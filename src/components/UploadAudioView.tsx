@@ -32,11 +32,21 @@ import {
   formatDuration,
 } from '../utils/qaAnalyzer';
 import { saveAudioBlob } from '../utils/storage';
+import {
+  SimSyncStatus,
+  isNativeAndroid,
+  requestSimSyncPermissions,
+} from '../utils/simAutoSync';
 import { transcribeAudioFile } from '../utils/transcriptionApi';
 
 interface UploadAudioViewProps {
   settings: AppSettings;
   backendConnected: boolean;
+  simStatus: SimSyncStatus;
+  simScanning: boolean;
+  simProgressText: string;
+  onRefreshSimStatus: () => Promise<void>;
+  onScanSimNow: () => Promise<void>;
   onSyncFromBackend: () => Promise<void>;
   onCallCreated: (call: CallRecord) => void;
   onOpenSettings: () => void;
@@ -81,6 +91,11 @@ function parsePastedTranscript(raw: string, alertKeywords: string[]): Transcript
 export const UploadAudioView: React.FC<UploadAudioViewProps> = ({
   settings,
   backendConnected,
+  simStatus,
+  simScanning,
+  simProgressText,
+  onRefreshSimStatus,
+  onScanSimNow,
   onSyncFromBackend,
   onCallCreated,
   onOpenSettings,
@@ -393,10 +408,96 @@ export const UploadAudioView: React.FC<UploadAudioViewProps> = ({
         </button>
       </div>
 
-      {/* MODE 1: SUPERFONE + ANDROID SIM HANDS-FREE AUTO SYNC */}
+      {/* MODE 1: ANDROID SIM AUTO-PICKUP + SUPERFONE SYNC */}
       {mode === 'auto' && (
         <>
-          {/* Live Auto-Sync Server Status */}
+          {/* BUILT-IN ANDROID SIM AUTO-PICKUP CARD (No laptop or server needed!) */}
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="card-header" style={{ marginBottom: 0 }}>
+              <div className="card-title">
+                <Smartphone size={16} color="#10b981" /> Android SIM Auto-Pickup (Built-In)
+              </div>
+              <span
+                className={`badge ${
+                  simStatus.audioStorageGranted ? 'badge-success' : 'badge-warning'
+                }`}
+              >
+                {isNativeAndroid()
+                  ? simStatus.audioStorageGranted
+                    ? 'Active ✓'
+                    : 'Permission Needed'
+                  : 'Android APK'}
+              </span>
+            </div>
+
+            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              Turn on your phone’s built-in <strong>Auto Call Recording</strong> once (Samsung,
+              Redmi/Xiaomi, OnePlus, Vivo, Oppo). Every time a SIM call finishes, this app
+              automatically grabs the recording, detects <strong>Hindi / Bengali</strong> via Gemini
+              AI, and saves the transcript under <strong>Calls</strong> — no laptop needed!
+            </div>
+
+            {isNativeAndroid() && simStatus.manufacturer && (
+              <div style={{ fontSize: 11.5, color: 'var(--text-soft)' }}>
+                Device: <strong>{simStatus.manufacturer} {simStatus.model}</strong> • Watching
+                MediaStore + OEM call recording folders
+              </div>
+            )}
+
+            {isNativeAndroid() && !simStatus.audioStorageGranted ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={async () => {
+                  const res = await requestSimSyncPermissions();
+                  await onRefreshSimStatus();
+                  if (res.audioStorageGranted) {
+                    onToast('Permissions granted! Scanning SIM recordings…');
+                    await onScanSimNow();
+                  } else {
+                    onToast('Please allow Audio & Phone permissions to auto-pickup SIM calls.');
+                  }
+                }}
+              >
+                <Smartphone size={16} />
+                Enable Automatic SIM Call Pickup
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={simScanning || !isNativeAndroid()}
+                onClick={onScanSimNow}
+              >
+                {simScanning ? (
+                  <>
+                    <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
+                    {simProgressText || 'Scanning SIM recordings…'}
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw size={15} />
+                    {isNativeAndroid()
+                      ? 'Scan Phone Call Recordings Now'
+                      : 'Install Android APK to Auto-Scan SIM Recordings'}
+                  </>
+                )}
+              </button>
+            )}
+
+            {isNativeAndroid() && !providerReady && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onOpenSettings}
+              >
+                <Settings2 size={14} />
+                Add Gemini API Key in Settings for Auto Hindi/Bengali
+              </button>
+            )}
+          </div>
+
+          {/* Live Auto-Sync Server Status (for Superfone & Team Sync) */}
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
