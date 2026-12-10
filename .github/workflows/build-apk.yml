@@ -17,10 +17,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
 
       - name: Setup Java JDK 21
@@ -43,13 +43,13 @@ jobs:
       - name: Build web application
         run: npm run build
 
-      - name: Sync Capacitor Android project
-        run: npx cap sync android
-
       - name: Grant execute permission for Gradle wrapper
         run: |
           sed -i 's/\r$//' android/gradlew
           chmod +x android/gradlew
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
 
       - name: Compile Android APK
         working-directory: android
