@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Parivar Saathi Callers</string>
+    <string name="title_activity_main">Parivar Saathi Callers</string>
+    <string name="package_name">com.parivarsaathi.callers</string>
+    <string name="custom_url_scheme">com.parivarsaathi.callers</string>
+</resources>

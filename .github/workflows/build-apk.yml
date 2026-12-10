@@ -1,0 +1,81 @@
+name: Build Parivar Saathi Android APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Build ParivarSaathi-Callers.apk
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Install npm dependencies
+        run: npm install
+
+      - name: Build web application
+        run: npm run build
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Grant execute permission for Gradle wrapper
+        run: chmod +x android/gradlew
+
+      - name: Compile Android APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare ParivarSaathi-Callers.apk
+        run: |
+          mkdir -p release-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/ParivarSaathi-Callers.apk
+          ls -lh release-apk/ParivarSaathi-Callers.apk
+
+      - name: Upload APK as GitHub Actions Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ParivarSaathi-Callers-APK
+          path: release-apk/ParivarSaathi-Callers.apk
+          if-no-files-found: error
+
+      - name: Publish Direct Download in GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: Parivar Saathi Callers (Latest Android APK)
+          body: |
+            ## Parivar Saathi Callers — Android APK (Bengali & Hindi)
+
+            1. Download **`ParivarSaathi-Callers.apk`** below.
+            2. Send the `.apk` file to your team via **WhatsApp** or **Bluetooth**.
+            3. Tap the file on any Android phone → allow **Install from unknown apps** if prompted → tap **Install**.
+          files: release-apk/ParivarSaathi-Callers.apk
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
