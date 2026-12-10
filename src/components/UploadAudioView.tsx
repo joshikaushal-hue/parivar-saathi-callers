@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   FileAudio,
   FileText,
@@ -118,6 +120,7 @@ export const UploadAudioView: React.FC<UploadAudioViewProps> = ({
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
+  const [showCloudSetup, setShowCloudSetup] = useState(() => !isNativeAndroid());
   const [progressText, setProgressText] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -497,138 +500,119 @@ export const UploadAudioView: React.FC<UploadAudioViewProps> = ({
             )}
           </div>
 
-          {/* Live Auto-Sync Server Status (for Superfone & Team Sync) */}
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          {/* Collapsible Superfone & Cloud Server Sync (Optional on Android!) */}
+          <div className="card" style={{ padding: '12px 14px' }}>
+            <button
+              type="button"
+              onClick={() => setShowCloudSetup((v) => !v)}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                textAlign: 'left',
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 {backendConnected ? (
-                  <Wifi size={17} color="#10b981" />
+                  <Wifi size={16} color="#10b981" />
                 ) : (
-                  <WifiOff size={17} color="#f59e0b" />
+                  <WifiOff size={16} color="var(--text-muted)" />
                 )}
                 <div>
                   <div style={{ fontSize: 13.5, fontWeight: 700 }}>
-                    {backendConnected
-                      ? 'Auto-Capture Server Connected'
-                      : 'Auto-Capture Server Offline'}
+                    Superfone Cloud Sync (Optional)
                   </div>
                   <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                    {baseBackendUrl} • Auto Hindi/Bengali AI
+                    {backendConnected
+                      ? `Connected to ${baseBackendUrl}`
+                      : 'Tap to configure Superfone webhook server'}
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={onSyncFromBackend}
-              >
-                <RefreshCw size={13} />
-                Sync
-              </button>
-            </div>
-
-            <div className="info-banner" style={{ marginTop: 2 }}>
-              <CheckCircle2 size={15} style={{ flexShrink: 0, marginTop: 1 }} />
-              <span>
-                <strong>100% Hands-Free:</strong> Calls from <strong>Superfone</strong> and{' '}
-                <strong>Android Mobile SIMs</strong> land automatically, auto-detect{' '}
-                <strong>Hindi / Bengali</strong> without manual selection, and appear in your{' '}
-                <strong>Calls</strong> tab.
-              </span>
-            </div>
-
-            {/* One-tap End-to-End Test Triggers */}
-            <div className="field-grid">
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={isSimulating}
-                onClick={() => handleSimulateAutoCall('superfone', 'bn-IN')}
-              >
-                <PhoneCall size={14} />
-                Test Superfone (বাংলা)
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={isSimulating}
-                onClick={() => handleSimulateAutoCall('sim', 'hi-IN')}
-              >
-                <Smartphone size={14} />
-                Test Mobile SIM (हिन्दी)
-              </button>
-            </div>
-          </div>
-
-          {errorMsg && (
-            <div className="error-banner">
-              <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {/* Superfone Auto-Webhook Card */}
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-            <div className="card-header" style={{ marginBottom: 0 }}>
-              <div className="card-title">
-                <PhoneCall size={16} color="var(--primary)" /> 1. Superfone Automatic Capture
-              </div>
-              <span className="badge badge-success">Zero Clicks</span>
-            </div>
-            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-              In <strong>Superfone Developers / Webhooks</strong> (or Pabbly Connect / Zapier),
-              point call-completed events to this webhook URL. When any Superfone call finishes, its
-              recording is fetched and auto-transcribed in Hindi or Bengali:
-            </div>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <input className="input" readOnly value={superfoneWebhookUrl} />
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => copyText(superfoneWebhookUrl, 'Superfone Webhook URL')}
-              >
-                <Copy size={14} />
-              </button>
-            </div>
-            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-              Header: <code>X-Webhook-Secret: {settings.webhookSecret || '(none)'}</code>
-            </div>
-          </div>
-
-          {/* Mobile SIM Automatic Sync Card */}
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-            <div className="card-header" style={{ marginBottom: 0 }}>
-              <div className="card-title">
-                <Smartphone size={16} color="#06b6d4" /> 2. Mobile SIM Automatic Capture (Android)
-              </div>
-              <span className="badge badge-primary">Auto-Upload</span>
-            </div>
-            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-              1) Turn on your Android phone’s built-in <strong>Auto Call Recording</strong>{' '}
-              (Samsung, Redmi/Xiaomi, OnePlus, Vivo, Oppo).
-              <br />
-              2) Run our included background watcher (<code>android-sim-sync/sim-autosync.sh</code>{' '}
-              in Termux or <code>CallRecordingSyncWorker.kt</code> in Android). Every finished SIM
-              call automatically uploads here with caller number extracted from the filename:
-            </div>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <input className="input" readOnly value={simUploadUrl} />
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => copyText(simUploadUrl, 'SIM Upload URL')}
-              >
-                <Copy size={14} />
-              </button>
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => copyText(termuxCommand, 'Android Termux start command')}
-            >
-              <Copy size={13} />
-              Copy Android Auto-Sync Command
+              {showCloudSetup ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
             </button>
+
+            {showCloudSetup && (
+              <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="info-banner">
+                  <CheckCircle2 size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <span>
+                    For <strong>Superfone</strong> cloud recordings, host the backend on Render and
+                    paste its URL in <strong>Settings → Backend Server URL</strong>.
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input className="input" readOnly value={superfoneWebhookUrl} />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => copyText(superfoneWebhookUrl, 'Superfone Webhook URL')}
+                  >
+                    <Copy size={14} />
+                  </button>
+                </div>
+
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                  Header: <code>X-Webhook-Secret: {settings.webhookSecret || '(none)'}</code>
+                </div>
+
+                <div className="field-grid">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={onSyncFromBackend}
+                  >
+                    <RefreshCw size={13} />
+                    Sync Server
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={isSimulating}
+                    onClick={() => handleSimulateAutoCall('superfone', 'bn-IN')}
+                  >
+                    <PhoneCall size={13} />
+                    Test Superfone
+                  </button>
+                </div>
+
+                {!isNativeAndroid() && (
+                  <>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginTop: 4 }}>
+                      SIM Upload Endpoint (Termux / External)
+                    </div>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input className="input" readOnly value={simUploadUrl} />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => copyText(simUploadUrl, 'SIM Upload URL')}
+                      >
+                        <Copy size={14} />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => copyText(termuxCommand, 'Android Termux command')}
+                    >
+                      <Copy size={13} />
+                      Copy Termux Command
+                    </button>
+                  </>
+                )}
+
+                {errorMsg && (
+                  <div className="error-banner">
+                    <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}

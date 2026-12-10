@@ -1,4 +1,4 @@
-const CACHE_NAME = 'callscribe-mobile-v1';
+const CACHE_NAME = 'parivarsaathi-mobile-v1.2';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -24,6 +24,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Never cache Capacitor native WebView localhost assets
+  if (url.hostname === 'localhost' && url.protocol === 'https:') return;
 
   event.respondWith(
     fetch(request)

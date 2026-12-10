@@ -344,7 +344,7 @@ export const App: React.FC = () => {
           <div style={{ minWidth: 0 }}>
             <div className="brand-title">Parivar Saathi</div>
             <div className="brand-sub">
-              {settings.teamName} • {settings.agentName}
+              {settings.teamName} • {settings.agentName} • v1.2
             </div>
           </div>
         </div>

@@ -55,31 +55,34 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
 
-      - name: Prepare ParivarSaathi-Callers.apk
+      - name: Prepare ParivarSaathi-Callers-v1.2.apk
         run: |
           mkdir -p release-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/ParivarSaathi-Callers-v1.2.apk
           cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/ParivarSaathi-Callers.apk
-          ls -lh release-apk/ParivarSaathi-Callers.apk
+          ls -lh release-apk/
 
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ParivarSaathi-Callers-APK
-          path: release-apk/ParivarSaathi-Callers.apk
+          path: release-apk/ParivarSaathi-Callers-v1.2.apk
           if-no-files-found: error
 
       - name: Publish Direct Download in GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-apk
-          name: Parivar Saathi Callers (Latest Android APK)
+          name: Parivar Saathi Callers (v1.2 Android APK)
           body: |
-            ## Parivar Saathi Callers — Android APK (Bengali & Hindi)
+            ## Parivar Saathi Callers — v1.2 Android APK (Built-In SIM Auto-Pickup + Hindi & Bengali AI)
 
-            1. Download **`ParivarSaathi-Callers.apk`** below.
+            1. Download **`ParivarSaathi-Callers-v1.2.apk`** below.
             2. Send the `.apk` file to your team via **WhatsApp** or **Bluetooth**.
             3. Tap the file on any Android phone → allow **Install from unknown apps** if prompted → tap **Install**.
-          files: release-apk/ParivarSaathi-Callers.apk
+          files: |
+            release-apk/ParivarSaathi-Callers-v1.2.apk
+            release-apk/ParivarSaathi-Callers.apk
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
